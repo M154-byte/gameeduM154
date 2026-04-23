@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Katak Pelompat: Misi Damai</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@600;800&display=swap');
+
+        :root {
+            --sky-top: #87CEEB;
+            --sky-bottom: #E0F6FF;
+            --water-top: #0099cc;
+            --water-bottom: #005588;
+            --leaf-color: #8BC34A;
+            --leaf-dark: #689F38;
+            --text-color: #333;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: #333;
+            color: var(--text-color);
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            touch-action: none; /* Mencegah pull-to-refresh di mobile */
+        }
+
+        /* --- GLOBAL UI --- */
+        .btn-floating {
+            position: absolute;
+            top: 10px;
+            z-index: 100;
+            background: rgba(255, 255, 255, 0.8);
+            border: 2px solid #ccc;
+            border-radius: 50%;
+            width: 45px;
+            height: 45px;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: transform 0.2s;
+        }
+        .btn-floating:active { transform: scale(0.9); }
+        #btn-fullscreen { right: 10px; }
+        #btn-music { right: 65px; }
+        #btn-home { right: 120px; display: none; }
+
+        /* --- MAIN MENU --- */
+        #main-menu {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(var(--sky-top), var(--sky-bottom));
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            transition: opacity 0.5s ease;
+        }
+        #main-menu.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .title-box {
+            text-align: center;
+            margin-bottom: 40px;
+            animation: bounce 2s infinite;
+        }
+        h1 {
+            font-family: 'Fredoka One', cursive;
+            font-size: clamp(2rem, 5vw, 4rem);
+            color: #4CAF50;
+            text-shadow: 2px 2px 0 #fff, -2px -2px 0 #fff, 2px -2px 0 #fff, -2px 2px 0 #fff, 0 4px 0 #2E7D32;
+        }
+        .subtitle {
+            font-size: 1.2rem;
+            color: #555;
+            font-weight: 800;
+        }
+        .menu-btn {
+            background: #FF9800;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            margin: 10px;
+            font-size: 1.5rem;
+            font-family: 'Fredoka One', cursive;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #E65100, 0 10px 10px rgba(0,0,0,0.2);
+            transition: transform 0.1s, box-shadow 0.1s;
+            width: 80%;
+            max-width: 300px;
+        }
+        .menu-btn:active {
+            transform: translateY(6px);
+            box-shadow: 0 0 0 #E65100, 0 4px 4px rgba(0,0,0,0.2);
+        }
+
+        /* --- GAME CONTAINER --- */
+        #game-container {
+            display: grid;
+            width: 100%;
+            height: 100%;
+            background: #222;
+            gap: 2px;
+        }
+        
+        /* Grid Modes */
+        #game-container.solo { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+        #game-container.duel { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+        #game-container.squad { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+
+        /* --- PLAYER VIEW --- */
+        .player-view {
+            position: relative;
+            background: linear-gradient(var(--sky-top), var(--sky-bottom));
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .water-bg {
+            position: absolute;
+            bottom: 0; left: 0; width: 100%; height: 20%;
+            background: linear-gradient(var(--water-top), var(--water-bottom));
+            z-index: 1;
+            opacity: 0.8;
+        }
+        .effect-canvas {
+            position: absolute;
+            bottom: 0; left: 0; width: 100%; height: 100%;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        /* UI Header (Score & Indicator) */
+        .player-header {
+            position: absolute;
+            top: 10px; left: 10px; right: 10px;
+            display: flex;
+            justify-content: space-between;
+            z-index: 10;
+            font-family: 'Fredoka One', cursive;
+        }
+        .player-name {
+            background: rgba(255,255,255,0.7);
+            padding: 5px 15px;
+            border-radius: 20px;
+            color: #333;
+            font-size: 1.2rem;
+        }
+        .player-score {
+            background: #FFEB3B;
+            padding: 5px 15px;
+            border-radius: 20px;
+            color: #F57F17;
+            font-size: 1.2rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        /* Question Area */
+        .question-board {
+            position: absolute;
+            top: 60px; left: 5%; width: 90%;
+            background: white;
+            border: 4px solid #4CAF50;
+            border-radius: 15px;
+            padding: 10px;
+            text-align: center;
+            z-index: 10;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+        }
+        .question-text {
+            font-size: clamp(0.9rem, 2.5vw, 1.2rem);
+            font-weight: 800;
+            color: #2c3e50;
+        }
+
+        /* World Layer (Moves down when jumping) */
+        .world-layer {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 5;
+            transition: transform 0.5s ease-in-out;
+        }
+
+        /* Leaves & Frog */
+        .leaf-base {
+            position: absolute;
+            width: 100px; height: 35px; /* Diperkecil agar lebih estetik */
+            left: 50%; bottom: 15%; /* Diturunkan posisinya */
+            transform: translateX(-50%);
+            background: radial-gradient(ellipse at top, var(--leaf-color), var(--leaf-dark));
+            border-radius: 50%;
+            box-shadow: inset 0 -4px 0 rgba(0,0,0,0.2), 0 10px 10px rgba(0,0,0,0.1);
+        }
+
+        .options-container {
+            position: absolute;
+            top: 35%; /* Diposisikan rapi di bawah soal */
+            left: 0; width: 100%; height: 45%; 
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-evenly;
+            align-content: space-evenly; /* Distribusi merata secara vertikal */
+            align-items: center;
+        }
+        .option-leaf {
+            position: relative;
+            width: 42%;
+            max-width: 120px; /* Diperkecil */
+            height: 55px; /* Diperkecil bentuknya lebih pipih */
+            background: radial-gradient(ellipse at top, var(--leaf-color), var(--leaf-dark));
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset 0 -3px 0 rgba(0,0,0,0.2), 0 5px 8px rgba(0,0,0,0.2);
+            cursor: pointer;
+            transition: transform 0.1s;
+            margin: 5px;
+            padding: 8px 12px;
+            text-align: center;
+        }
+        .option-leaf:active { transform: scale(0.95) translateY(4px); box-shadow: inset 0 -2px 0 rgba(0,0,0,0.2), 0 2px 5px rgba(0,0,0,0.2); }
+        .option-text {
+            color: white;
+            font-weight: 800;
+            font-size: clamp(0.7rem, 2vw, 0.85rem); /* Disesuaikan dengan ukuran daun */
+            text-shadow: 1px 1px 0 #000;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        /* The Frog */
+        .frog {
+            position: absolute;
+            width: 55px; height: 55px; /* Diperkecil proporsional */
+            left: 50%; bottom: 15%; /* Sama dengan leaf-base */
+            transform: translate(-50%, -18px); /* Geser ke atas agar duduk pas di atas daun */
+            z-index: 15;
+            transition: transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+        
+        /* Game Over Screen */
+        .game-over-screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            opacity: 0; pointer-events: none;
+            transition: opacity 0.5s;
+        }
+        .game-over-screen.active { opacity: 1; pointer-events: auto; }
+        .game-over-text {
+            color: white; font-family: 'Fredoka One'; font-size: 2rem;
+            margin-bottom: 10px; text-shadow: 2px 2px 4px #000; text-align:center;
+        }
+
+        /* Animations */
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-15px); }
+        }
+        @keyframes float {
+            0%, 100% { transform: translate(-50%, -18px); }
+            50% { transform: translate(-50%, -23px); }
+        }
+        .frog-idle { animation: float 2s infinite; }
+
+        /* Small screens handling for Squad */
+        #game-container.squad .question-text { font-size: 0.75rem; }
+        #game-container.squad .option-text { font-size: 0.75rem; }
+        #game-container.squad .player-name, #game-container.squad .player-score { font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+
+    <!-- Global Controls -->
+    <button id="btn-home" class="btn-floating" onclick="showMenu()">🏠</button>
+    <button id="btn-music" class="btn-floating" onclick="toggleMusic()">🎵</button>
+    <button id="btn-fullscreen" class="btn-floating" onclick="toggleFullscreen()">⛶</button>
+
+    <!-- Main Menu -->
+    <div id="main-menu">
+        <div class="title-box">
+            <h1>Katak Pelompat</h1>
+            <div class="subtitle">Misi Damai & Anti Kekerasan</div>
+        </div>
+        <button class="menu-btn" onclick="startGame('solo')" style="background-color: #4CAF50; box-shadow: 0 6px 0 #2E7D32;">SOLO (1 Pemain)</button>
+        <button class="menu-btn" onclick="startGame('duel')" style="background-color: #2196F3; box-shadow: 0 6px 0 #1565C0;">DUEL (2 Pemain)</button>
+        <button class="menu-btn" onclick="startGame('squad')" style="background-color: #9C27B0; box-shadow: 0 6px 0 #6A1B9A;">SQUAD (4 Pemain)</button>
+    </div>
+
+    <!-- Game Container -->
+    <div id="game-container"></div>
+
+    <script>
+        // --- DATA SOAL ---
+        const soalBank = [
+            { q: "Apa yang sebaiknya kamu lakukan jika temanmu marah?", options: [{t: "Membalas marah", c: false}, {t: "Menghindar & cari bantuan", c: true}, {t: "Berteriak lebih keras", c: false}, {t: "Menertawakan", c: false}] },
+            { q: "Jika melihat teman dibully, kamu sebaiknya:", options: [{t: "Ikut menonton", c: false}, {t: "Ikut mengejek", c: false}, {t: "Melaporkan ke guru", c: true}, {t: "Diam saja", c: false}] },
+            { q: "Temanmu tidak sengaja menjatuhkan bekalmu. Kamu akan...", options: [{t: "Marah padanya", c: false}, {t: "Menjatuhkan bekalnya", c: false}, {t: "Memaafkannya", c: true}, {t: "Minta ganti rugi paksa", c: false}] },
+            { q: "Saat bermain, kamu kalah dari temanmu. Sikapmu seharusnya?", options: [{t: "Mengucapkan selamat", c: true}, {t: "Menangis keras", c: false}, {t: "Menuduh dia curang", c: false}, {t: "Merusak mainan", c: false}] },
+            { q: "Ada teman baru yang berbeda daerah. Kamu akan...", options: [{t: "Menjauhinya", c: false}, {t: "Mengajaknya bermain", c: true}, {t: "Mengejek logatnya", c: false}, {t: "Menyuruhnya pergi", c: false}] },
+            { q: "Temanmu mengejek namamu. Respons terbaik adalah...", options: [{t: "Mengejek balik", c: false}, {t: "Memukulnya", c: false}, {t: "Bilang tidak suka dengan tenang", c: true}, {t: "Menangis", c: false}] },
+            { q: "Kamu melihat dua temanmu bertengkar. Kamu harus...", options: [{t: "Menyoraki mereka", c: false}, {t: "Ikut campur memukul", c: false}, {t: "Melerai & panggil guru", c: true}, {t: "Merekam dengan HP", c: false}] },
+            { q: "Saat diskusi, ide temanmu berbeda denganmu.", options: [{t: "Mendengarkan dengan sopan", c: true}, {t: "Menyuruhnya diam", c: false}, {t: "Memaksakan ide sendiri", c: false}, {t: "Meninggalkan kelompok", c: false}] },
+            { q: "Kamu tidak sengaja merusak buku perpustakaan.", options: [{t: "Menyembunyikannya", c: false}, {t: "Menyalahkan orang lain", c: false}, {t: "Jujur dan minta maaf ke guru", c: true}, {t: "Pura-pura tidak tahu", c: false}] },
+            { q: "Temanmu sedang sedih karena nilai ulangannya jelek.", options: [{t: "Menertawakannya", c: false}, {t: "Memamerkan nilaimu", c: false}, {t: "Menghiburnya", c: true}, {t: "Membiarkannya saja", c: false}] }
+        ];
+
+        // --- AUDIO SYSTEM (Web Audio API) ---
+        let audioCtx;
+        let musicEnabled = true;
+        let bgmOsc;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function toggleMusic() {
+            musicEnabled = !musicEnabled;
+            document.getElementById('btn-music').innerText = musicEnabled ? "🎵" : "🔇";
+            if(musicEnabled) playBGM();
+            else stopBGM();
+        }
+
+        function playTone(freq, type, duration, vol=0.1, slideFreq=null) {
+            if (!musicEnabled || !audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            if (slideFreq) {
+                osc.frequency.exponentialRampToValueAtTime(slideFreq, audioCtx.currentTime + duration);
+            }
+            
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        const SFX = {
+            jump: () => playTone(300, 'sine', 0.2, 0.2, 600),
+            correct: () => { playTone(500, 'triangle', 0.1, 0.1); setTimeout(() => playTone(800, 'triangle', 0.2, 0.1), 100); },
+            wrong: () => playTone(200, 'sawtooth', 0.3, 0.2, 100),
+            fall: () => playTone(400, 'sine', 0.8, 0.2, 50)
+        };
+
+        function playBGM() {
+            if (!audioCtx) return;
+            stopBGM();
+            if (!musicEnabled) return;
+            // Simple happy arpeggio loop using interval (pseudo-BGM)
+            bgmOsc = setInterval(() => {
+                const notes = [261.63, 329.63, 392.00, 523.25]; // C E G C
+                const note = notes[Math.floor(Math.random() * notes.length)];
+                playTone(note, 'sine', 0.3, 0.03);
+            }, 400);
+        }
+        function stopBGM() {
+            if(bgmOsc) clearInterval(bgmOsc);
+        }
+
+        // --- UTILS ---
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => console.log(err));
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        }
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function getFrogSVG(color) {
+            return `
+            <svg viewBox="0 0 100 100" style="width:100%; height:100%;">
+                <circle cx="50" cy="60" r="30" fill="${color}"/>
+                <circle cx="35" cy="35" r="15" fill="${color}"/>
+                <circle cx="65" cy="35" r="15" fill="${color}"/>
+                <circle cx="35" cy="35" r="5" fill="#FFF"/>
+                <circle cx="65" cy="35" r="5" fill="#FFF"/>
+                <circle cx="35" cy="35" r="2" fill="#000"/>
+                <circle cx="65" cy="35" r="2" fill="#000"/>
+                <path d="M 40 65 Q 50 75 60 65" stroke="#000" stroke-width="3" fill="none" stroke-linecap="round"/>
+                <path d="M 25 70 Q 15 80 20 90" stroke="${color}" stroke-width="6" fill="none" stroke-linecap="round"/>
+                <path d="M 75 70 Q 85 80 80 90" stroke="${color}" stroke-width="6" fill="none" stroke-linecap="round"/>
+            </svg>`;
+        }
+
+        // --- PLAYER CLASS ---
+        class Player {
+            constructor(id, color, container) {
+                this.id = id;
+                this.color = color;
+                this.score = 0;
+                this.isDead = false;
+                this.container = container;
+                this.currentSoal = null;
+                
+                this.buildDOM();
+                this.loadNextQuestion();
+            }
+
+            buildDOM() {
+                const view = document.createElement('div');
+                view.className = 'player-view';
+                
+                // Sky & Water Background
+                view.innerHTML = `
+                    <div class="water-bg"></div>
+                    <canvas class="effect-canvas"></canvas>
+                    
+                    <div class="player-header">
+                        <div class="player-name">P${this.id}</div>
+                        <div class="player-score">⭐ <span class="score-val">0</span></div>
+                    </div>
+
+                    <div class="question-board">
+                        <div class="question-text">Memuat...</div>
+                    </div>
+
+                    <div class="world-layer">
+                        <div class="leaf-base"></div>
+                        <div class="options-container"></div>
+                    </div>
+                    
+                    <div class="frog frog-idle">${getFrogSVG(this.color)}</div>
+                    
+                    <div class="game-over-screen">
+                        <div class="game-over-text">Game Over!</div>
+                        <button class="menu-btn" style="font-size: 1rem; padding: 10px 20px;">Menunggu...</button>
+                    </div>
+                `;
+                
+                this.container.appendChild(view);
+                this.view = view;
+                this.worldLayer = view.querySelector('.world-layer');
+                this.optionsContainer = view.querySelector('.options-container');
+                this.frog = view.querySelector('.frog');
+                this.questionText = view.querySelector('.question-text');
+                this.scoreEl = view.querySelector('.score-val');
+                this.gameOverScreen = view.querySelector('.game-over-screen');
+                this.canvas = view.querySelector('.effect-canvas');
+                this.ctx = this.canvas.getContext('2d');
+                
+                this.resizeCanvas();
+                window.addEventListener('resize', () => this.resizeCanvas());
+            }
+
+            resizeCanvas() {
+                const rect = this.view.getBoundingClientRect();
+                this.canvas.width = rect.width;
+                this.canvas.height = rect.height;
+            }
+
+            loadNextQuestion() {
+                if(this.isDead) return;
+                
+                // Reset frog position
+                this.frog.style.transform = `translate(-50%, -18px)`;
+                this.worldLayer.style.transform = `translateY(0)`;
+                
+                // Get random question
+                this.currentSoal = JSON.parse(JSON.stringify(soalBank[Math.floor(Math.random() * soalBank.length)]));
+                shuffle(this.currentSoal.options);
+                
+                this.questionText.innerText = this.currentSoal.q;
+                
+                this.optionsContainer.innerHTML = '';
+                this.currentSoal.options.forEach((opt, idx) => {
+                    const leaf = document.createElement('div');
+                    leaf.className = 'option-leaf';
+                    leaf.innerHTML = `<span class="option-text">${opt.t}</span>`;
+                    
+                    leaf.onclick = () => this.handleAnswer(opt.c, leaf);
+                    this.optionsContainer.appendChild(leaf);
+                });
+            }
+
+            handleAnswer(isCorrect, leafEl) {
+                if (this.isDead) return;
+
+                // Animate jump
+                const frogRect = this.frog.getBoundingClientRect();
+                const leafRect = leafEl.getBoundingClientRect();
+                const viewRect = this.view.getBoundingClientRect();
+                
+                const targetX = leafRect.left + leafRect.width/2 - viewRect.left;
+                // Menyesuaikan kalkulasi pendaratan (0.75) untuk ukuran katak yang baru
+                const targetY = (viewRect.bottom - leafRect.top) - (frogRect.height * 0.75); 
+                
+                this.frog.classList.remove('frog-idle');
+                SFX.jump();
+
+                // Calculate relative transform
+                const moveX = targetX - (viewRect.width/2);
+                const moveY = -(targetY - (viewRect.height * 0.20));
+
+                this.frog.style.transform = `translate(calc(-50% + ${moveX}px), ${moveY}px)`;
+
+                setTimeout(() => {
+                    if (isCorrect) {
+                        SFX.correct();
+                        this.score += 10;
+                        this.scoreEl.innerText = this.score;
+                        
+                        // Scroll world down
+                        this.worldLayer.style.transform = `translateY(${Math.abs(moveY)}px)`;
+                        
+                        setTimeout(() => {
+                            this.frog.classList.add('frog-idle');
+                            this.loadNextQuestion();
+                        }, 500);
+                    } else {
+                        this.die();
+                    }
+                }, 500); // Wait for jump animation
+            }
+
+            die() {
+                this.isDead = true;
+                SFX.wrong();
+                setTimeout(() => SFX.fall(), 300);
+                
+                // Fall animation
+                this.frog.style.transition = 'transform 1s cubic-bezier(0.55, 0.085, 0.68, 0.53)';
+                const currentTrans = this.frog.style.transform;
+                this.frog.style.transform = `${currentTrans} translateY(500px) rotate(180deg)`;
+                
+                // Trigger Rain & Ripples
+                this.startRainEffect();
+                
+                setTimeout(() => {
+                    this.gameOverScreen.classList.add('active');
+                    this.gameOverScreen.querySelector('button').onclick = () => resetGame();
+                    checkAllDead();
+                }, 1500);
+            }
+
+            startRainEffect() {
+                let drops = [];
+                let ripples = [];
+                
+                const draw = () => {
+                    if(!this.isDead) return;
+                    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                    
+                    // Add new drops
+                    if(Math.random() < 0.3) {
+                        drops.push({
+                            x: Math.random() * this.canvas.width,
+                            y: -10,
+                            speed: 10 + Math.random() * 10
+                        });
+                    }
+
+                    // Draw drops
+                    this.ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+                    this.ctx.lineWidth = 2;
+                    for(let i=drops.length-1; i>=0; i--) {
+                        let d = drops[i];
+                        this.ctx.beginPath();
+                        this.ctx.moveTo(d.x, d.y);
+                        this.ctx.lineTo(d.x, d.y + 15);
+                        this.ctx.stroke();
+                        d.y += d.speed;
+                        
+                        // Hit water
+                        if (d.y > this.canvas.height * 0.85) {
+                            ripples.push({ x: d.x, y: d.y, r: 1, maxR: 10 + Math.random()*20, alpha: 1 });
+                            drops.splice(i, 1);
+                        }
+                    }
+
+                    // Draw ripples
+                    for(let i=ripples.length-1; i>=0; i--) {
+                        let r = ripples[i];
+                        this.ctx.beginPath();
+                        this.ctx.arc(r.x, r.y, r.r, 0, Math.PI*2);
+                        this.ctx.strokeStyle = `rgba(255, 255, 255, ${r.alpha})`;
+                        this.ctx.stroke();
+                        r.r += 1;
+                        r.alpha -= 0.02;
+                        if(r.alpha <= 0) ripples.splice(i, 1);
+                    }
+                    
+                    requestAnimationFrame(draw);
+                };
+                draw();
+            }
+        }
+
+        // --- GAME MANAGER ---
+        let players = [];
+        const colors = ['#4CAF50', '#F44336', '#FFEB3B', '#9C27B0']; // Green, Red, Yellow, Purple
+
+        function startGame(mode) {
+            initAudio();
+            playBGM();
+            
+            document.getElementById('main-menu').classList.add('hidden');
+            document.getElementById('btn-home').style.display = 'flex';
+            const container = document.getElementById('game-container');
+            container.className = mode;
+            container.innerHTML = '';
+            players = [];
+
+            let numPlayers = 1;
+            if (mode === 'duel') numPlayers = 2;
+            if (mode === 'squad') numPlayers = 4;
+
+            for (let i = 0; i < numPlayers; i++) {
+                players.push(new Player(i+1, colors[i], container));
+            }
+        }
+
+        function checkAllDead() {
+            if (players.every(p => p.isDead)) {
+                // Determine winner
+                let maxScore = -1;
+                let winners = [];
+                players.forEach(p => {
+                    if(p.score > maxScore) { maxScore = p.score; winners = [p.id]; }
+                    else if(p.score === maxScore) { winners.push(p.id); }
+                });
+
+                players.forEach(p => {
+                    const btn = p.gameOverScreen.querySelector('button');
+                    let text = `Skor: ${p.score}<br>`;
+                    if (players.length > 1) {
+                        text += winners.includes(p.id) ? "🏆 KAMU MENANG!" : "❌ KALAH";
+                    }
+                    p.gameOverScreen.querySelector('.game-over-text').innerHTML = text;
+                    btn.innerText = "Menu Utama";
+                    btn.onclick = () => showMenu();
+                });
+            }
+        }
+
+        function showMenu() {
+            // Memastikan semua animasi/game loop berhenti saat kembali ke menu
+            players.forEach(p => p.isDead = true); 
+            
+            document.getElementById('main-menu').classList.remove('hidden');
+            document.getElementById('game-container').innerHTML = '';
+            players = [];
+            document.getElementById('btn-home').style.display = 'none';
+        }
+
+        function resetGame() {
+            // Wait for others or go to menu directly if everyone is ready
+            showMenu();
+        }
+
+        // Initialize Audio Context on first click anywhere
+        document.body.addEventListener('click', initAudio, { once: true });
+        document.body.addEventListener('touchstart', initAudio, { once: true });
+
+    </script>
+</body>
+</html>
